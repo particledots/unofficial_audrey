@@ -39,10 +39,15 @@ Smoothing: 20-50 ms one-pole per parameter, applied every 16 samples; toggles ar
 ## State
 Parameters are saved with the standard JUCE value-tree XML plus a version tag (`audreyStateVersion` = 1). Saved and restored plugins render bit-identical audio (checked in CI).
 
+## Verified
+* Tested by Bryn in Logic on both of his Macs (test dates not recorded): loads in a MIDI-controlled effect slot; CCs move the sound and the knobs; save and reopen keeps the settings; the resizable editor works.
+* CI, build `a64d261` (run 41344631626): engine test and plugin state test pass (18 of 18 parameters restored, saved and restored audio identical); `auval -v aumf Audr Ptdt` passes (two warnings: "Bad Max Frames - Render should fail", "Parameter did not retain default value when set"); both slices present (arm64, x86_64), minimum macOS 11.0.
+* CPU, one instance, CI runner (not a Mac in Logic): 4 s of audio rendered in 0.033 s with Body Tune on.
+
 ## Not verified
-* How it sounds and feels in Logic, UI layout on screen (only compiled and syntax-checked, not looked at).
-* auval, long-run CPU, many instances.
+* Long-run CPU in Logic, many instances, sample rates above 96 kHz.
 * Behaviour of CC-driven host parameter updates in Logic automation modes.
+* Behaviour of the real hardware.
 
 ## Body Tune (18th parameter, `body_tune`, default On)
 
@@ -58,4 +63,4 @@ By range (gain >= -6 dB): notes 16-36 5 % -> 94 %; 37-57 9 % -> 48 %; 58-70 21 %
 
 Limits: the autocorrelation metric is a proxy for what you hear, not a listening test. Mid-range notes (37-70) stay around 50 %.
 High notes (about 77-88) still sound roughly 10-25 cents flat; that is the engine's own tuning and is not corrected.
-Not yet heard in Logic.
+Heard in Logic by Bryn on both Macs (31 Oct 2026): notes track better, nothing sounds off. No listening test was done; the numbers above are the autocorrelation proxy.
