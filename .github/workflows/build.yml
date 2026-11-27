@@ -43,6 +43,29 @@ jobs:
           grep -E "^(state|CC -> host|body default|audio after)" state_log.txt | while IFS= read -r line; do echo "::notice::STATETEST $line"; done
           exit $code
 
+      - name: Panel check (controls, title and text fit, window size, drawing cost)
+        run: |
+          cmake --build build --target SeymourPanelCheck -j4 > panel_build_log.txt 2>&1 || {
+            grep -E "error|Error" panel_build_log.txt | head -8 | while IFS= read -r line; do echo "::error::PANEL BUILD: $line"; done
+            tail -20 panel_build_log.txt; exit 1; }
+          bin="$(find build -name SeymourPanelCheck -type f -perm -u+x | head -1)"
+          "$bin" > panel_log.txt 2>&1 && code=0 || code=$?
+          cat panel_log.txt
+          echo "::notice::PANEL exit $code: $(tail -1 panel_log.txt)"
+          grep -E "FAIL" panel_log.txt | head -12 | while IFS= read -r line; do echo "::error::PANEL: $line"; done
+          grep -E "^(controls|title|texts|values|saved projects|drawing)" panel_log.txt | while IFS= read -r line; do echo "::notice::PANEL $line"; done
+          mkdir -p panel-pictures
+          "$bin" --pictures panel-pictures > /dev/null 2>&1 || echo "::error::PANEL pictures could not be written"
+          ls panel-pictures
+          exit $code
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: panel-pictures
+          path: panel-pictures
+          if-no-files-found: warn
+
       - name: Build AU + VST3
         run: |
           cmake --build build --target UnofficialAudrey_AU UnofficialAudrey_VST3 -j4 > plugin_log.txt 2>&1 || {
@@ -71,28 +94,33 @@ jobs:
           # Show the minimum macOS version baked into each slice (should say 11.0):
           for a in arm64 x86_64; do echo "== $a"; lipo -thin $a dist/*.component/Contents/MacOS/* -output /tmp/slice_$a; otool -l /tmp/slice_$a | grep -A4 -E "LC_BUILD_VERSION|LC_VERSION_MIN" | grep -E "minos|version"; echo "::notice::MINOS $a: $(otool -l /tmp/slice_$a | grep -E 'minos|^ +version' | head -1)"; done
           cat > dist/INSTALL.txt <<'TXT'
-          Unofficial Audrey - install
+          Seymour - install (Seymour was called "Unofficial Audrey" before version 0.2.0)
           EASY (Logic, Audio Unit): double-click Install-Unofficial-Plugin.command in this folder.
           It asks for your Mac password once. If macOS blocks it, right-click it > Open.
+          It also removes an installed "Unofficial Audrey" (same plugin, old name), so Logic does not see two.
 
           MANUAL:
           1. Unzip.
-          2. Open Terminal and run:   xattr -dr com.apple.quarantine ~/Downloads/UnofficialAudrey-macOS/*
+          2. Open Terminal and run:   xattr -dr com.apple.quarantine ~/Downloads/Seymour-macOS/*
              (adjust the path if you unzipped elsewhere; this clears the "downloaded from internet" block)
-          3. Copy "Unofficial Audrey.component" to  ~/Library/Audio/Plug-Ins/Components/
-             Copy "Unofficial Audrey.vst3"       to  ~/Library/Audio/Plug-Ins/VST3/
-          4. In Logic: Settings > Plug-in Manager > rescan. Look for "particledots: Unofficial Audrey"
+          3. Delete any "Unofficial Audrey.component" from ~/Library/Audio/Plug-Ins/Components/ and
+             /Library/Audio/Plug-Ins/Components/ (and "Unofficial Audrey.vst3" from the VST3 folders).
+             Copy "Seymour.component" to  ~/Library/Audio/Plug-Ins/Components/
+             Copy "Seymour.vst3"       to  ~/Library/Audio/Plug-Ins/VST3/
+          4. In Logic: Settings > Plug-in Manager > rescan. Look for "particledots: Seymour"
              (use a MIDI-controlled effect slot so it receives MIDI).
           TXT
           cp tools/install/Install-Unofficial-Plugin.command dist/
           chmod +x dist/Install-Unofficial-Plugin.command
           [ -x dist/Install-Unofficial-Plugin.command ] || { echo "::error::PACKAGE missing Install-Unofficial-Plugin.command"; exit 1; }
-          ditto -c -k --keepParent dist UnofficialAudrey-macOS.zip
+          mv dist Seymour-macOS
+          ditto -c -k --keepParent Seymour-macOS Seymour-macOS.zip
+          mv Seymour-macOS dist
 
       - name: auval (Apple Audio Unit validation) and CPU check
         run: |
           mkdir -p ~/Library/Audio/Plug-Ins/Components
-          rm -rf ~/Library/Audio/Plug-Ins/Components/*Audrey*.component
+          rm -rf ~/Library/Audio/Plug-Ins/Components/*Audrey*.component ~/Library/Audio/Plug-Ins/Components/Seymour.component
           cp -R dist/*.component ~/Library/Audio/Plug-Ins/Components/
           killall -9 AudioComponentRegistrar 2>/dev/null || true
           sleep 3
@@ -109,7 +137,22 @@ jobs:
           echo "::notice::CPU render of 4 s audio took $(echo "$e - $s" | bc) s on the CI runner"
           exit 0
 
+      - name: Installer check (removes an installed "Unofficial Audrey" with the same codes, installs Seymour)
+        run: |
+          D=/Library/Audio/Plug-Ins/Components
+          sudo mkdir -p "$D"
+          sudo cp -R dist/Seymour.component "$D/Unofficial Audrey.component"   # stands in for the 0.1.0 install
+          ./dist/Install-Unofficial-Plugin.command < /dev/null > install_log.txt 2>&1 || true
+          cat install_log.txt
+          if [ -d "$D/Seymour.component" ] && [ ! -e "$D/Unofficial Audrey.component" ]; then
+            echo "::notice::INSTALL Seymour.component installed, old Unofficial Audrey.component removed"
+          else
+            echo "::error::INSTALL wrong result: $(ls "$D" | tr '\n' ' ')"; exit 1
+          fi
+          sudo rm -rf "$D/Seymour.component"
+          rm -rf ~/Library/Audio/Plug-Ins/Components/Seymour.component
+
       - uses: actions/upload-artifact@v4
         with:
-          name: UnofficialAudrey-macOS
-          path: UnofficialAudrey-macOS.zip
+          name: Seymour-macOS
+          path: Seymour-macOS.zip

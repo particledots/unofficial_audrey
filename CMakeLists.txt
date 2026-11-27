@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(UnofficialAudrey VERSION 0.1.0 LANGUAGES C CXX)
+project(UnofficialAudrey VERSION 0.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -53,33 +53,59 @@ if(AUDREY_BUILD_PLUGIN)
     list(APPEND FORMATS AU)
   endif()
 
+  # The panel's fonts (SIL Open Font License, see third_party/fonts), built into the plugin.
+  juce_add_binary_data(SeyFonts
+    HEADER_NAME SeyFontData.h
+    NAMESPACE   SeyFontData
+    SOURCES
+      third_party/fonts/SpaceGrotesk-Regular.ttf
+      third_party/fonts/SpaceGrotesk-Medium.ttf
+      third_party/fonts/Marcellus-Regular.ttf)
+  set_target_properties(SeyFonts PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+  set(EDITOR_SOURCES src/PluginProcessor.cpp src/PluginEditor.cpp src/PanelControls.cpp)
+
   # Plugin-level test (parameters, state save/restore, CC -> host parameter). Run by CI.
   juce_add_console_app(AudreyStateTest PRODUCT_NAME "AudreyStateTest")
   set_target_properties(AudreyStateTest PROPERTIES EXCLUDE_FROM_ALL TRUE)
-  target_sources(AudreyStateTest PRIVATE test/state_test.cpp src/PluginProcessor.cpp src/PluginEditor.cpp)
+  target_sources(AudreyStateTest PRIVATE test/state_test.cpp ${EDITOR_SOURCES})
   target_include_directories(AudreyStateTest PRIVATE src)
   target_compile_definitions(AudreyStateTest PRIVATE
-    JucePlugin_Name="UnofficialAudrey" JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+    JucePlugin_Name="Seymour" JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
   target_link_libraries(AudreyStateTest PRIVATE
-    audrey_core juce::juce_audio_utils juce::juce_recommended_config_flags)
+    audrey_core SeyFonts juce::juce_audio_utils juce::juce_recommended_config_flags)
 
+  # Panel check (opens the panel without a host: controls, title and text fit, window size, drawing cost,
+  # pictures with --pictures <folder>). Run by CI.
+  juce_add_console_app(SeymourPanelCheck PRODUCT_NAME "SeymourPanelCheck")
+  set_target_properties(SeymourPanelCheck PROPERTIES EXCLUDE_FROM_ALL TRUE)
+  target_sources(SeymourPanelCheck PRIVATE test/panel_check.cpp ${EDITOR_SOURCES})
+  target_include_directories(SeymourPanelCheck PRIVATE src)
+  target_compile_definitions(SeymourPanelCheck PRIVATE
+    JucePlugin_Name="Seymour" JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_ALSA=0 JUCE_JACK=0)
+  target_link_libraries(SeymourPanelCheck PRIVATE
+    audrey_core SeyFonts juce::juce_audio_processors juce::juce_gui_basics juce::juce_recommended_config_flags)
+
+  # The CMake target keeps its old name (UnofficialAudrey) so the bundle ID stays the same; the plugin is called
+  # "Seymour" from 0.2.0. Plugin and manufacturer codes never change (Logic finds saved projects' plugins by them).
   juce_add_plugin(UnofficialAudrey
     COMPANY_NAME "particledots"
     PLUGIN_MANUFACTURER_CODE Ptdt
     PLUGIN_CODE Audr
     FORMATS ${FORMATS}
-    PRODUCT_NAME "Unofficial Audrey"
+    PRODUCT_NAME "Seymour"
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
     AU_MAIN_TYPE kAudioUnitType_MusicEffect   # Logic offers it as a "MIDI-controlled effect"
     COPY_PLUGIN_AFTER_BUILD TRUE)
 
-  target_sources(UnofficialAudrey PRIVATE src/PluginProcessor.cpp src/PluginEditor.cpp)
+  target_sources(UnofficialAudrey PRIVATE ${EDITOR_SOURCES})
   target_compile_definitions(UnofficialAudrey PRIVATE
     JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
   target_link_libraries(UnofficialAudrey PRIVATE
     audrey_core
+    SeyFonts
     juce::juce_audio_utils
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags)

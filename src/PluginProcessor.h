@@ -3,7 +3,7 @@
 #include <atomic>
 #include "AudreyController.h"
 
-// Unofficial Audrey: the Audrey feedback-synth engine as a MIDI-controlled effect.
+// Seymour (called "Unofficial Audrey" before 0.2.0): the Audrey feedback-synth engine as a MIDI-controlled effect.
 // Phase 2: 17 host-automatable parameters (see control/AudreyParams.h), smoothed, the Touch MIDI CC map,
 // and state save/restore. A CC moves the sound on the audio thread and the matching host parameter a few
 // milliseconds later on the message thread (the host is never called from the audio thread).
