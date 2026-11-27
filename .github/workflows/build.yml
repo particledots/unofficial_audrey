@@ -59,6 +59,13 @@ jobs:
           ls panel-pictures
           exit $code
 
+      - name: Panel pictures into the log (readable through the API when artifact downloads are not)
+        if: always()
+        run: |
+          for f in panel-pictures/*.png; do
+            echo "PNG-BEGIN $(basename "$f")"; base64 -b 76 -i "$f"; echo "PNG-END"
+          done
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
